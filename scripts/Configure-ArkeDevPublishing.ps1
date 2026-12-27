@@ -81,7 +81,7 @@ try {
             $volumes += @{name=$mount.volumeName; storageType='AzureFile'; storageName=$mount.volumeName}
         }
         $template.volumes = $volumes
-        $template.scale.minReplicas = [Math]::Max(1, [int]$template.scale.minReplicas)
+        # Preserve operator-controlled replica settings; a publishing configuration change must not pre-warm dev compute.
         @{name=$name; url=$url; location=$app.location; template=$template; revision=$app.properties.latestReadyRevisionName}
     }
     foreach ($plan in $plans) {

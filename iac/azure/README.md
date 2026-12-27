@@ -176,3 +176,20 @@ The following settings are registered in `SettingDefinitions` and seeded as Glob
 For full click-by-click GitHub setup (OIDC, environments, secrets, workflow inputs, and validation), see `docs/deployment/azure-deployment.md`.
 
 For rollback procedures, see `docs/runbooks/rollback.md`.
+
+
+## Development on-demand compute
+
+The `dev` stack defaults API, Worker, Admin UI and Qdrant to minimum replicas `0`, independent of publishing storage. The database, existing intake/delivery mounts, registry and security settings are left intact. Production API and Worker defaults remain `2`, staging `1`. The dev API can wake on HTTP demand; allow for a cold start, including mounted storage and the scanner's existing startup time. Do not bypass validation or scanning to accelerate a start.
+
+The Worker has no HTTP ingress or event scaler: its SQL outbox is polled only by an active worker. For a deliberately authorised dev testing window, start it explicitly (after confirming subscription is enabled, the exact app is healthy, and the test requires background work). Use the existing Runtime controls where available, or the following scoped CLI commands after confirming the current subscription and environment:
+
+```powershell
+az containerapp update --subscription 336d38e2-bb96-4510-a4c5-5c313139eef9 --resource-group rg-aonik-dev-uksouth --name aonik-dev-worker --min-replicas 1
+# After the test, confirm there are no pending / in-flight outbox items or other jobs requiring the worker.
+az containerapp update --subscription 336d38e2-bb96-4510-a4c5-5c313139eef9 --resource-group rg-aonik-dev-uksouth --name aonik-dev-worker --min-replicas 0
+```
+
+Do not run either command against a suspended/failed environment or production; do not recreate a failed app or environment to make the command work. Before the test, approve the maximum duration and estimated cost, ensure there is an operator/cleanup action responsible for returning the worker to zero even if the test fails, and verify the API and worker reach zero idle replicas after the cooldown. Never scale the worker down while queued work requires execution. Keep the publishing stage closed outside approved rehearsals. The publishing scripts preserve existing replica settings rather than turning them on implicitly; when needed, wake the worker separately before the rehearsal, and turn it off after the drain. Future automation should use a bounded, approved event trigger rather than an always-on replica.
+
+Before an environment deployment, review the full resource what-if; the cost-only change must not create, recreate or delete session pools, SQL, storage, registries, existing mounts or production resources. Confirm no unexpected provisioned capacity. Review daily pre-tax actual cost by usage date after the reporting lag, and keep budget / provisioning alerts active. Review app log volume and reduce repetitive noise separately after examining the log records; do not reduce security/audit visibility. Managed SQL, storage and registry can still incur idle storage or fixed charges.

@@ -607,8 +607,8 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
         }
       ], clamAvSidecar)
       scale: {
-        // Studio's bounded requests must not depend on a dev scale-from-zero startup.
-        minReplicas: environmentName == 'prod' ? 2 : publishingStorageEnabled ? 1 : environmentName == 'dev' ? 0 : 1
+        // Dev is intentionally on-demand; publishing storage must not imply warm compute.
+        minReplicas: environmentName == 'prod' ? 2 : environmentName == 'dev' ? 0 : 1
         maxReplicas: environmentName == 'prod' ? 10 : 3
       }
       volumes: publishingVolumes
@@ -711,8 +711,8 @@ resource workerApp 'Microsoft.App/containerApps@2024-03-01' = {
         }
       ], clamAvSidecar)
       scale: {
-        // The outbox polls SQL; there is no ingress/scaler to wake a zero-replica Worker.
-        minReplicas: environmentName == 'prod' ? 2 : publishingStorageEnabled ? 1 : environmentName == 'dev' ? 0 : 1
+        // The SQL outbox has no wake trigger. Start the dev worker explicitly for a test, then drain and scale it to zero.
+        minReplicas: environmentName == 'prod' ? 2 : environmentName == 'dev' ? 0 : 1
         maxReplicas: environmentName == 'prod' ? 5 : 2
       }
       volumes: publishingVolumes
