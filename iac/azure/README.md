@@ -176,3 +176,14 @@ The following settings are registered in `SettingDefinitions` and seeded as Glob
 For full click-by-click GitHub setup (OIDC, environments, secrets, workflow inputs, and validation), see `docs/deployment/azure-deployment.md`.
 
 For rollback procedures, see `docs/runbooks/rollback.md`.
+
+
+## Development on-demand compute
+
+The dev API, Admin UI and Qdrant default to zero minimum replicas. The API wakes on HTTP demand; account for cold starts including storage mounts and the existing scanner. Do not bypass validation or scanning to accelerate a start. Keep the dev worker at one minimum replica while its SQL outbox, scheduled tasks, upload maintenance and AI cost guard require an active host. Production API/worker defaults remain two; staging one.
+
+The dev worker defaults to `Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command=Warning`. It suppresses routine completed SQL command information only, retaining warning/error, guard and audit events. Explicit environment overrides remain supported. The live change and source setting must stay aligned; publishing configuration/rehearsal scripts preserve existing runtime replica settings.
+
+Before any future worker scale-to-zero rehearsal, qualify an independent wake path, bounded drain of due outbox and work-item rows, recovery of delayed retries/expired leases, active upload maintenance, missed schedules, and the AI cost guard. Never stop the worker merely because a Quartz queue is empty. Require an approved time/cost-bounded test and verified rollback; do not change production.
+
+Before an environment deployment, review the full resource what-if. The cost change must not recreate or delete session pools, SQL, storage, registries, mounts, or production resources. Review actual per-day cost after the billing lag; keep budget/provisioning alerts active. Managed SQL, storage and registry can still incur idle or fixed charges.
