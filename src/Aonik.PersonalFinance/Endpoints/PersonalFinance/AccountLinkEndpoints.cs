@@ -50,6 +50,10 @@ internal sealed class CreateAccountLinkSessionEndpoint : Endpoint<CreateAccountL
         {
             ThrowError(ex.Message, 422);
         }
+        catch (InvalidOperationException ex)
+        {
+            ThrowError(ex.Message, 422);
+        }
     }
 }
 

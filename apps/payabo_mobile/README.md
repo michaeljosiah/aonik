@@ -2,6 +2,10 @@
 
 Flutter mobile client for Payabo, built from the design source in `apps/website/mobile`.
 
+The separate [Payabo Desktop preview](docs/desktop/README.md) uses this project's Flutter theme and assets. Start it with `flutter run -d windows -t lib/main_desktop.dart` for offline GBP accounts, statement reconciliation, budgets and recovery. Run `.\tool\build_desktop.ps1` to package the Windows app and its opt-in read-only MCP host. Bank feeds are optional.
+
+M5.7 adds Insights, Bills & income, Forecast and Net worth. See [the local tool reference](docs/desktop/agent-tools.md) and the [private owner guide](docs/desktop/starling-owner.md). Keep the owner build separate from the desktop release.
+
 ## Phase 1 Status
 
 - Foundation scaffold created

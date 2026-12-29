@@ -14,3 +14,8 @@ build/
 # Misc
 coverage/
 *.log
+
+!bin/
+bin/*
+!bin/payabo_mcp.dart
+!bin/starling_owner.dart

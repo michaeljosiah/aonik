@@ -13,8 +13,9 @@ import 'payabo_typography.dart';
 //  Light (warm) theme
 // ─────────────────────────────────────────────────────────
 
-ThemeData buildPayaboTheme() {
+ThemeData buildPayaboTheme({bool offline = false}) {
   final base = ThemeData(
+    fontFamily: offline ? 'PayaboOpenSans' : null,
     useMaterial3: true,
     brightness: Brightness.light,
     colorScheme: ColorScheme.fromSeed(
@@ -32,7 +33,7 @@ ThemeData buildPayaboTheme() {
   );
 
   return base.copyWith(
-    textTheme: buildPayaboTextTheme(base.textTheme),
+    textTheme: buildPayaboTextTheme(base.textTheme, offline: offline),
     dividerTheme: const DividerThemeData(
       color: PayaboColors.border,
       thickness: 1,

@@ -267,6 +267,33 @@ public class PersonalAccountLinkServiceTests
     }
 
     [Fact]
+    public async Task ExchangeSessionAsync_Should_RejectWrongOwnerDisabledTenantAndReplay()
+    {
+        var tenant = Guid.NewGuid();
+        var owner = Guid.NewGuid();
+        using var context = CreateDbContext(tenant);
+        var scope = new TestTenantContext { TenantId = tenant };
+        var service = CreateService(context, tenant, owner, scope);
+        var session = await service.CreateSessionAsync(new CreateAccountLinkSessionRequest("Plaid"));
+        var request = new ExchangeAccountLinkSessionRequest(session.AccountLinkSessionId, "test-only");
+        var other = CreateService(context, tenant, Guid.NewGuid(), scope);
+        var disabled = CreateService(context, tenant, owner, scope, moduleGate: TestModuleGate.Denying(ModuleIds.PersonalFinance));
+
+        var wrongUser = () => other.ExchangeSessionAsync(request);
+        var off = () => disabled.ExchangeSessionAsync(request);
+        await wrongUser.Should().ThrowAsync<InvalidOperationException>();
+        await off.Should().ThrowAsync<ModuleDisabledException>();
+        context.FinancialConnections.Should().BeEmpty();
+        var linked = await service.ExchangeSessionAsync(request);
+        var replay = () => service.ExchangeSessionAsync(request);
+        var sync = () => disabled.SyncConnectionTransactionsAsync(linked.Connection.ConnectionId);
+
+        await replay.Should().ThrowAsync<InvalidOperationException>();
+        await sync.Should().ThrowAsync<ModuleDisabledException>();
+        context.FinancialConnections.Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task CreateSessionAsync_Should_CreateReadySession_WhenProviderIsSupported()
     {
         // Arrange

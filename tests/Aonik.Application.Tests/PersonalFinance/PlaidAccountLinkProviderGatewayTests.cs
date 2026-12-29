@@ -86,6 +86,101 @@ public class PlaidAccountLinkProviderGatewayTests
     }
 
     [Fact]
+    public async Task HostedLink_Should_ExchangeOnlyTheStoredSessionsResult()
+    {
+        var handler = new RecordingHttpMessageHandler();
+        var gateway = CreateGateway(handler);
+        handler.EnqueueJsonResponse(new
+        {
+            link_token = "link-sandbox-private",
+            hosted_link_url = "https://secure.plaid.com/link/start",
+            expiration = DateTime.UtcNow.AddMinutes(10)
+        });
+        var tenant = Guid.NewGuid();
+        var user = Guid.NewGuid();
+        var id = Guid.NewGuid();
+
+        var session = await gateway.CreateSessionAsync(new AccountLinkProviderSessionRequest(
+            tenant, user, id, null, null, null, "connect", null, null, "GB", "Payabo", null, HostedLink: true));
+
+        session.HostedUrl.Should().Be("https://secure.plaid.com/link/start");
+        handler.LastRequestBody.Should().Contain("\"hosted_link\":{}");
+        var exchange = new AccountLinkProviderExchangeRequest(tenant, user, id, null, null,
+            session.LaunchToken, "hosted-complete", "connect");
+        var substituted = () => gateway.ExchangeSessionAsync(exchange with { TemporaryCode = "public-injected" });
+        await substituted.Should().ThrowAsync<ArgumentException>();
+        handler.EnqueueJsonResponse(new { link_sessions = Array.Empty<object>() });
+        var pending = () => gateway.ExchangeSessionAsync(exchange);
+        await pending.Should().ThrowAsync<InvalidOperationException>();
+        handler.LastRequestBody.Should().Contain("\"link_token\":\"link-sandbox-private\"");
+        handler.EnqueueJsonResponse(new
+        {
+            link_sessions = new[] { new { finished_at = DateTime.UtcNow,
+                results = new { item_add_results = new[] { new { public_token = "public-sandbox-owner" } } } } }
+        });
+        handler.EnqueueJsonResponse(new { access_token = "access-private" });
+        handler.EnqueueJsonResponse(new { item = new { item_id = "item-one" } });
+        handler.EnqueueJsonResponse(new { accounts = Array.Empty<object>() });
+        var result = await gateway.ExchangeSessionAsync(exchange);
+        result.ProviderConnectionReference.Should().Be("item-one");
+        result.SecretReference.Should().NotContain("access-private");
+    }
+
+    [Fact]
+    public async Task HostedLink_Should_RequireSuccessfulHandoffBeforeReusingTheExistingItem()
+    {
+        var handler = new RecordingHttpMessageHandler();
+        var gateway = CreateGateway(handler);
+        var secret = ProtectAccessToken("access-existing");
+        var request = new AccountLinkProviderSessionRequest(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            Guid.NewGuid(), "item-one", secret, "update", null, null, "GB", "Payabo", null, HostedLink: true);
+        handler.EnqueueJsonResponse(new
+        {
+            link_token = "link-sandbox-update", expiration = DateTime.UtcNow.AddMinutes(10),
+            hosted_link_url = "https://secure.plaid.com/link/update"
+        });
+        var session = await gateway.CreateSessionAsync(request);
+        handler.LastRequestBody.Should().NotContain("\"products\"");
+        var exchange = new AccountLinkProviderExchangeRequest(request.TenantId, request.UserId, request.SessionId,
+            request.ConnectionId, request.ExistingConnectionReference, session.LaunchToken, "hosted-complete",
+            "update", secret);
+        var events = new[] { new { event_name = "HANDOFF" } };
+        handler.EnqueueJsonResponse(new
+        {
+            link_sessions = new[] { new { finished_at = DateTime.UtcNow, exit = new { }, events } }
+        });
+        var abandoned = () => gateway.ExchangeSessionAsync(exchange);
+        await abandoned.Should().ThrowAsync<InvalidOperationException>();
+        handler.EnqueueJsonResponse(new { link_sessions = new[] { new { finished_at = DateTime.UtcNow, events } } });
+        handler.EnqueueJsonResponse(new { item = new { item_id = "item-one" } });
+        handler.EnqueueJsonResponse(new { accounts = Array.Empty<object>() });
+
+        var result = await gateway.ExchangeSessionAsync(exchange);
+
+        result.ProviderConnectionReference.Should().Be("item-one");
+        result.SecretReference.Should().NotContain("access-existing");
+    }
+
+    [Fact]
+    public async Task SyncTransactionsAsync_Should_KeepPendingActivityOutOfPostedSpending()
+    {
+        var handler = new RecordingHttpMessageHandler();
+        handler.EnqueueJsonResponse(new
+        {
+            added = new[] { new { transaction_id = "hold", account_id = "owner", pending = true } },
+            modified = Array.Empty<object>(), removed = Array.Empty<object>(), next_cursor = "after", has_more = false
+        });
+        var gateway = CreateGateway(handler);
+
+        var result = await gateway.SyncTransactionsAsync(new AccountLinkProviderTransactionsSyncRequest(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "item", ProtectAccessToken("access-test"), null));
+
+        result.Transactions.Should().BeEmpty();
+        result.RemovedTransactionReferences.Should().ContainSingle().Which.Should().Be("hold");
+        result.NextCursor.Should().Be("after");
+    }
+
+    [Fact]
     public async Task CreateSessionAsync_Should_SendAndroidPackageName_WhenCreatingLinkToken()
     {
         // Arrange
@@ -182,6 +277,7 @@ public class PlaidAccountLinkProviderGatewayTests
         var ex = await act.Should().ThrowAsync<InvalidOperationException>();
         ex.WithMessage("*Invalid public token format*");
         ex.WithMessage("*UseRealPlaidApi*");
+        ex.Which.Message.Should().NotContain("mobile-plaid-1234567890");
     }
 
     [Fact]

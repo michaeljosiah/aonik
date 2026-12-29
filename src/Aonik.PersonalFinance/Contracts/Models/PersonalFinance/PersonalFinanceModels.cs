@@ -120,7 +120,8 @@ public record CreateAccountLinkSessionRequest(
     string? RedirectUri = null,
     string? CountryCode = null,
     string? ClientName = null,
-    string? PhoneNumber = null);
+    string? PhoneNumber = null,
+    bool HostedLink = false);
 
 public record AccountLinkSessionResponse(
     Guid AccountLinkSessionId,

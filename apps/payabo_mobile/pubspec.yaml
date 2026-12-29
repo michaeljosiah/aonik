@@ -13,6 +13,9 @@ dependencies:
     sdk: flutter
 
   cupertino_icons: ^1.0.8
+  csv: ^6.0.0
+  ffi: ^2.1.4
+  win32: ^5.15.0
   firebase_analytics: ^12.0.4
   firebase_core: ^4.1.1
   firebase_crashlytics: ^5.0.4
@@ -45,6 +48,10 @@ dependencies:
   record: ^6.0.0
   flutter_soloud: ^3.1.13
   youtube_player_iframe: ^5.2.0
+  sqlite3: 2.9.4
+  cryptography: 2.7.0
+  crypto: 3.0.7
+  uuid: 4.5.3
 
 dev_dependencies:
   flutter_test:
@@ -55,7 +62,12 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: PayaboOpenSans
+      fonts:
+        - asset: assets/fonts/OpenSans.ttf
   assets:
+    - assets/fonts/OFL.txt
     - assets/images/payabo_wordmark.svg
     - assets/images/payabo_wordmark_dark.svg
     - assets/images/slider-img-01.png

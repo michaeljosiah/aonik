@@ -11,13 +11,17 @@ add_executable(${BINARY_NAME} WIN32
   "main.cpp"
   "utils.cpp"
   "win32_window.cpp"
-  "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
   "Runner.rc"
   "runner.exe.manifest"
 )
 
-# Apply the standard set of build settings. This can be removed for applications
-# that need different build settings.
+if(PAYABO_LOCAL)
+  target_compile_definitions(${BINARY_NAME} PRIVATE PAYABO_LOCAL)
+else()
+  target_sources(${BINARY_NAME} PRIVATE "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc")
+endif()
+
+# Apply the standard set of build settings.
 apply_standard_settings(${BINARY_NAME})
 
 # Add preprocessor definitions for the build version.

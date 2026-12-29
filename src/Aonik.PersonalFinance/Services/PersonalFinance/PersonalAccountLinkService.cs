@@ -61,6 +61,12 @@ internal sealed class PersonalAccountLinkService : IPersonalAccountLinkService
         var mode = NormalizeMode(request.Mode);
         var tenantId = _tenantProvider.GetCurrentTenantId();
         var userId = GetCurrentUserId();
+        await _moduleGate.EnsureEnabledAsync(tenantId, ModuleIds.PersonalFinance, cancellationToken);
+        if (request.HostedLink && (gateway is not PlaidAccountLinkProviderGateway
+            || request.RedirectUri != null || request.AndroidPackageName != null))
+        {
+            throw new ArgumentException("Hosted Link requires configured Plaid and a server-managed redirect.");
+        }
 
         FinancialConnection? connection = null;
         if (mode == "update")
@@ -110,7 +116,8 @@ internal sealed class PersonalAccountLinkService : IPersonalAccountLinkService
                 TrimNullable(request.RedirectUri),
                 TrimNullable(request.CountryCode),
                 TrimNullable(request.ClientName),
-                TrimNullable(request.PhoneNumber)),
+                TrimNullable(request.PhoneNumber),
+                request.HostedLink),
             cancellationToken);
 
         session.SessionToken = providerSession.LaunchToken;
@@ -120,7 +127,8 @@ internal sealed class PersonalAccountLinkService : IPersonalAccountLinkService
         _financeDbContext.FinancialConnectionSessions.Add(session);
         await _financeDbContext.SaveChangesAsync(cancellationToken);
 
-        return MapSessionToResponse(session, gateway.DisplayName);
+        var response = MapSessionToResponse(session, gateway.DisplayName);
+        return providerSession.HostedUrl == null ? response : response with { LaunchToken = providerSession.HostedUrl };
     }
 
     public async Task<AccountLinkExchangeResponse> ExchangeSessionAsync(
@@ -132,6 +140,7 @@ internal sealed class PersonalAccountLinkService : IPersonalAccountLinkService
         var tenantId = _tenantProvider.GetCurrentTenantId();
         var userId = GetCurrentUserId();
         var utcNow = DateTime.UtcNow;
+        await _moduleGate.EnsureEnabledAsync(tenantId, ModuleIds.PersonalFinance, cancellationToken);
 
         var session = await _financeDbContext.FinancialConnectionSessions
             .FirstOrDefaultAsync(
@@ -150,16 +159,19 @@ internal sealed class PersonalAccountLinkService : IPersonalAccountLinkService
             throw new InvalidOperationException("Account link session has expired.");
         }
 
-        if (string.Equals(session.Status, "Exchanged", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(session.Status, "Ready", StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException("Account link session has already been exchanged.");
         }
 
         var gateway = ResolveProvider(session.Provider);
         var existingConnection = await LoadSessionTargetConnectionAsync(session, tenantId, userId, cancellationToken);
+        if (existingConnection?.DisconnectedAt != null)
+        {
+            throw new InvalidOperationException("The connection has been disconnected.");
+        }
 
-        var providerExchange = await gateway.ExchangeSessionAsync(
-            new AccountLinkProviderExchangeRequest(
+        var exchangeRequest = new AccountLinkProviderExchangeRequest(
                 tenantId,
                 userId,
                 session.Id,
@@ -167,8 +179,32 @@ internal sealed class PersonalAccountLinkService : IPersonalAccountLinkService
                 existingConnection?.ProviderConnectionReference,
                 session.SessionToken,
                 request.TemporaryCode.Trim(),
-                session.Mode),
-            cancellationToken);
+                session.Mode,
+                existingConnection?.SecretReference);
+
+        // Claim a hosted session before exchanging its single-use code. A
+        // pending browser result can be checked again without creating a link.
+        var hosted = session.SessionToken.StartsWith("hosted:", StringComparison.Ordinal);
+        var owned = _financeDbContext.FinancialConnectionSessions.Where(s =>
+            s.Id == session.Id && s.TenantId == tenantId && s.UserId == userId);
+        var claimed = hosted && _financeDbContext.Database.IsRelational();
+        if (claimed && await owned.Where(s => s.Status == "Ready" && s.ExpiresAt > utcNow)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(s => s.Status, "Exchanging"), cancellationToken) != 1)
+        {
+            throw new InvalidOperationException("This connection check has already started.");
+        }
+
+        AccountLinkProviderExchangeResult providerExchange;
+        try
+        {
+            providerExchange = await gateway.ExchangeSessionAsync(exchangeRequest, cancellationToken);
+        }
+        catch when (claimed)
+        {
+            await owned.Where(s => s.Status == "Exchanging")
+                .ExecuteUpdateAsync(setters => setters.SetProperty(s => s.Status, "Ready"), CancellationToken.None);
+            throw;
+        }
 
         var connection = await ApplyProviderSyncAsync(
             existingConnection,
@@ -220,6 +256,7 @@ internal sealed class PersonalAccountLinkService : IPersonalAccountLinkService
         var tenantId = _tenantProvider.GetCurrentTenantId();
         var userId = GetCurrentUserId();
 
+        await _moduleGate.EnsureEnabledAsync(tenantId, ModuleIds.PersonalFinance, cancellationToken);
         var connectionsQuery = _financeDbContext.FinancialConnections
             .AsNoTracking()
             .Where(item => item.TenantId == tenantId && item.UserId == userId);
@@ -258,6 +295,7 @@ internal sealed class PersonalAccountLinkService : IPersonalAccountLinkService
         var tenantId = _tenantProvider.GetCurrentTenantId();
         var userId = GetCurrentUserId();
         var utcNow = DateTime.UtcNow;
+        await _moduleGate.EnsureEnabledAsync(tenantId, ModuleIds.PersonalFinance, cancellationToken);
 
         var connection = await GetOwnedConnectionAsync(connectionId, tenantId, userId, cancellationToken);
         if (connection == null)
@@ -314,6 +352,7 @@ internal sealed class PersonalAccountLinkService : IPersonalAccountLinkService
         var tenantId = _tenantProvider.GetCurrentTenantId();
         var userId = GetCurrentUserId();
         var utcNow = DateTime.UtcNow;
+        await _moduleGate.EnsureEnabledAsync(tenantId, ModuleIds.PersonalFinance, cancellationToken);
 
         var connection = await GetOwnedConnectionAsync(connectionId, tenantId, userId, cancellationToken);
         if (connection == null)
@@ -363,6 +402,7 @@ internal sealed class PersonalAccountLinkService : IPersonalAccountLinkService
     {
         var tenantId = _tenantProvider.GetCurrentTenantId();
         var userId = GetCurrentUserId();
+        await _moduleGate.EnsureEnabledAsync(tenantId, ModuleIds.PersonalFinance, cancellationToken);
 
         return await _transactionSyncOrchestrator.SyncConnectionTransactionsAsync(
             tenantId,

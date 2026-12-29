@@ -39,12 +39,14 @@ public record AccountLinkProviderSessionRequest(
     string? RedirectUri,
     string? CountryCode,
     string? ClientName,
-    string? PhoneNumber);
+    string? PhoneNumber,
+    bool HostedLink = false);
 
 public record AccountLinkProviderSessionResult(
     string LaunchToken,
     string? ProviderSessionReference,
-    DateTime ExpiresAt);
+    DateTime ExpiresAt,
+    string? HostedUrl = null);
 
 public record AccountLinkProviderExchangeRequest(
     Guid TenantId,
@@ -54,7 +56,8 @@ public record AccountLinkProviderExchangeRequest(
     string? ExistingConnectionReference,
     string SessionToken,
     string TemporaryCode,
-    string Mode);
+    string Mode,
+    string? ExistingSecretReference = null);
 
 public record AccountLinkProviderRefreshRequest(
     Guid TenantId,

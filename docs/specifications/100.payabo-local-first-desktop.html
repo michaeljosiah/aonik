@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spec 100 · Payabo Desktop</title>
+<style>
+@font-face{font-family:OpenSans;src:url(../../apps/payabo_mobile/assets/fonts/OpenSans.ttf);font-weight:300 800}
+*{box-sizing:border-box}body{font:16px/1.65 OpenSans,Segoe UI,sans-serif;color:#1a1c20;background:#fffcf9;margin:auto;max-width:1000px;padding:4vw}
+header{background:linear-gradient(120deg,#fff8f0,#ffe9d4);padding:6%;border-radius:20px}
+header img{width:144px}h1{font-size:clamp(32px,6vw,54px);line-height:1.1;letter-spacing:-.04em;margin:.6em 0 .3em}
+h2{font-size:25px;letter-spacing:-.02em;padding-top:1.4em;border-top:1px solid #dccdb7;margin:1.6em 0 .6em}
+h3,small,a,th{color:#7a3211}small{display:block;margin-top:1.8em;letter-spacing:.09em;font-weight:700}p,li{max-width:82ch}li{margin-bottom:.6em}
+table{width:100%;text-align:left;border-collapse:collapse;background:white;font-size:.92em}
+td,th{padding:12px;vertical-align:top;border-bottom:1px solid #f1dec9;overflow-wrap:anywhere}th{background:#fff3e8}code{overflow-wrap:anywhere;background:#f4f1ec;padding:2px 4px}
+nav{display:flex;gap:18px;flex-wrap:wrap;margin:24px 0}aside{border-left:4px solid #f37920;padding:12px 20px;background:#fff3e8}
+@media print{body{padding:0;font-size:11pt}h2,h3{break-after:avoid}tr,aside{break-inside:avoid}nav{display:none}}
+</style>
+</head>
+<body>
+<header>
+<img alt="Payabo" src="../../apps/payabo_mobile/assets/images/payabo_wordmark.svg">
+<small>SPEC 100 &nbsp; / &nbsp; 23 DEC 2026 &nbsp; / &nbsp; WINDOWS PREVIEW</small>
+<h1>Personal finance on your PC</h1>
+<p>Open Payabo without an account. Bring a bank export, see where the money went and return to the same figures without an internet connection.</p>
+<a href="100.payabo-desktop-plan.md">Delivery plan and release gates</a>
+<p><a href="101.payabo-financial-intelligence.md">Spec 101 · Financial intelligence and M5.7 agent tools</a> extends this baseline with balances, repeat owner refresh, broader permissions and forecasts.</p>
+</header>
+<nav><a href="#scope">Scope</a><a href="#journey">Experience</a><a href="#data">Data</a><a href="#privacy">Privacy</a><a href="#services">Services</a><a href="#agent">MCP</a><a href="#acceptance">Acceptance</a></nav>
+<aside><strong>Windows x64 preview · M2–M5</strong> · The offline workspace, planning, local agent and opt-in bank connections are implemented in the Payabo Flutter project. See the <a href="../../apps/payabo_mobile/docs/desktop/README.md">user guide</a> and <a href="100.payabo-desktop-plan.md">verification record</a> for the tested scope. Production bank approvals and public distribution remain separate decisions.</aside>
+<h2 id="scope">01 &nbsp; Product boundary</h2>
+<p>The free product must remain useful indefinitely with the network disabled, including after a subscription lapses. Start with one person's GBP spending. Validate the workflow before extending local repositories to mobile. A customer should be able to answer “What did I spend last month?” without connecting a bank, creating a cloud identity or using a model.</p>
+<table><thead><tr><th>Mode</th><th>Available locally</th><th>What leaves the device</th></tr></thead><tbody>
+<tr><td>M1 · Local only</td><td>Import, review, monthly totals, categories, transaction search, reopen and remove.</td><td>Nothing sent by the app. An OS file picker can access locations the user chooses, including synced folders.</td></tr>
+<tr><td>M2–M4 · Free local workspace</td><td>Multiple accounts, manual entries, rules, budgets, goals, recurring costs, projection scenarios, backup and opt-in local agent tools.</td><td>Only explicit exports or information released to an authorised local client.</td></tr>
+<tr><td>Optional bank feeds</td><td>Last successful import and its timestamp remain readable offline.</td><td>Connection and consent metadata plus the selected account data required by the provider and AONIK.</td></tr>
+<tr><td>Optional hosted services</td><td>Local records remain available independently of service entitlements.</td><td>Selected data for device sync, backup, shared households or AI. Each requires separate consent.</td></tr>
+</tbody></table>
+<p>AONIK remains the platform. The Payabo database contains personal finance projections. Only AONIK's immutable double-entry ledger proves platform movements. Local imports, classifications and forecasts create no orders, payment intents, payouts or journal entries. Never replay financial instructions from an offline queue.</p>
+<h2 id="journey">02 &nbsp; Desktop experience</h2>
+<ol>
+<li><strong>First run.</strong> Show the Payabo wordmark, existing empty-spending illustration, local storage status and Import CSV action. No demonstration balances, login, analytics, remote font load or entitlement request.</li>
+<li><strong>Preview.</strong> Open the native file picker. Parse off the UI thread. Show the period, count, money in, spending and excluded transfers before saving. Cancelling the picker or preview must leave the previous statement intact.</li>
+<li><strong>Reconcile.</strong> Identify the destination account, block repeats and present possible matches individually. Select additional purchases explicitly. Confirm the counts, source period and new totals before committing. Account history retains earlier batches.</li>
+<li><strong>Explore.</strong> Show the imported range and all months by default. Filter by calendar month. Display spending, money in and net cash flow, ranked category bars and recent transactions. View all carries the month selection into a searchable list. Never label net flow as bank balance.</li>
+<li><strong>Return or remove.</strong> Reopen the protected snapshot under the Windows profile. Local data explains the protection boundary and lets the user confirm removal. The source CSV is never edited. Failure to open a saved file blocks replacement and permits retry.</li>
+</ol>
+<p>Use the existing Payabo theme, warm gradient, orange actions, bundled Open Sans, spacing, radii, cards and icons. Keep controls keyboard accessible. Collapse navigation to labelled icons below 980 logical pixels or with large text. Test 1280 × 800 and 720 × 560. Before general release verify screen-reader labels, high contrast, scaling and keyboard focus order on native Windows.</p>
+<h2 id="data">03 &nbsp; Import contract and calculation rules</h2>
+<p>Use a Starling transaction summary CSV. <a href="https://www.starlingbank.com/blog/introducing-online-banking-for-personal-customers/">Starling describes CSV exports</a>. The <a href="../../apps/payabo_mobile/docs/desktop/starling-example.csv">synthetic fixture</a> defines this preview's supported dialect. Real exports may vary. Collect additional redacted fixtures only with permission.</p>
+<table><thead><tr><th>Input</th><th>Handling</th></tr></thead><tbody>
+<tr><td>Encoding and shape</td><td>UTF-8 with optional BOM, comma separators, quoted cells, LF or CRLF. Maximum 5 MiB and 25,000 records. Header names are trimmed and case-insensitive. Reject malformed rows as a whole import and show a safe error.</td></tr>
+<tr><td>Date</td><td>Require valid UK day/month/year or ISO year-month-day. Preserve calendar day without timezone conversion. Sort newest first. No ordering inference within a day.</td></tr>
+<tr><td>Counter Party</td><td>Required column. Blank values display as Unknown. Search merchant and category case-insensitively. Treat all imported text as untrusted data.</td></tr>
+<tr><td>Amount (GBP)</td><td>One signed sterling amount per row with up to two decimal places. Parse directly into integer pence. Reject unsupported currencies and malformed grouping. Never sum floating point values.</td></tr>
+<tr><td>Type and Spending Category</td><td>Optional. Blank categories become Uncategorised. Flag explicit Internal Transfer, Space Transfer or Savings Space Transfer markers, including underscore variants. Keep the row visible and exclude both directions from cash flow. Never infer ownership merely from a merchant name.</td></tr>
+<tr><td>Other columns</td><td>Discard reference, balance, notes and other extras after parsing. Do not retain a path to the original file. M1 assumes settled records. Pending feeds require a separate lifecycle.</td></tr>
+</tbody></table>
+<p>For a selected month or all rows, exclude flagged transfers first. Spending is the magnitude of negative amounts. Money in includes all credits, including refunds. Net cash flow equals money in less spending. Categories partition gross spending. A zero-spend period has an empty breakdown. Equal-looking purchases remain distinct. These are statement figures and may omit activity outside the export.</p>
+<h3>Accounts, planning and reconciliation</h3>
+<p>Rules match normalised merchant names across accounts. A correction on one transaction takes precedence. Monthly category limits use spending across accounts. Goals store a target and self-reported progress. Flag potential commitments after three consecutive recent monthly debits with the same merchant and amount and similar dates. Project next month's closing balance from a user-supplied opening balance plus expected credits less selected commitments and other costs. Show estimated dates and caution about incomplete imports.</p>
+<p>Introduce local profile, account, import batch, transaction, category override and rule records. Each transaction carries a local ID, source, scoped source reference where available, posting date, currency, signed minor units, merchant, category provenance, lifecycle and optional transfer or reversal link. Preserve original records and user overrides. Represent refunds separately from earnings. Keep currencies separate until an explicit conversion policy exists.</p>
+<p>For bank feeds, enforce uniqueness by profile, provider, account and remote transaction ID. For CSVs, identify exact repeat files and compare overlapping rows as multisets. Show ambiguous duplicates for user review, preserving multiple identical purchases. Switching from Plaid to Starling requires account mapping and a reconciled cutover date. Commit applied rows and the next cursor together.</p>
+<h2 id="privacy">04 &nbsp; Execution, privacy and recovery</h2>
+<p><code>apps/payabo_mobile/lib/main_desktop.dart</code> starts a separate Flutter widget tree. File selection uses Windows FFI. Local storage is injected into the UI. Parsing and spending calculations are deterministic Dart functions. Keep mobile startup, authentication, live repositories and simulated data independent. M1 has no local server, network listener, AI or cloud token.</p>
+<p>SQLite schema v2 lives at <code>%LOCALAPPDATA%\Payabo\Desktop\payabo.db</code>. Protect the workspace header, history chunks of up to 1,000 entries, agent grants and audit payloads with <a href="https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata">Windows DPAPI</a> before SQLite receives them. File structure, revision numbers and sizes remain visible. A transaction checks the prior revision, writes a complete generation and rolls back on failure. Refuse unknown versions or mismatched chunks. AONIK EF migrations remain independent.</p>
+<p>When the store is new, offer to migrate the earlier statement.v1 snapshot. Reopen and compare count and net before offering to remove the old file. Portable backups use AES-256-GCM with a separate random recovery key per file. Verify writes by reopening. Restore replaces data only after authentication and confirmation. It revokes agent grants and requires bank remapping. Keep the key separately.</p>
+<p>Windows profile protection does not defend against processes acting as the signed-in user. The input CSV may be unencrypted. Clear workspace retains the access audit, source files, old snapshots and backups. It makes no claim of forensic erasure.</p>
+<p>Use synthetic cases to compare the Dart calculations with AONIK Personal Finance before expanding the engine. Consider extracting pure .NET calculations if drift or effort warrants an additional process. No duplicate financial execution engine on desktop.</p>
+<h2 id="services">05 &nbsp; Optional services</h2>
+<p>Each service must show purpose, data fields, destination, retention, cost and revocation before activation. Never silently upload local history when a customer creates an account. Authenticate only at the service boundary, bind the tenant and user from the verified session and check module enablement. Disabling a service stops future requests and explains remote retention or deletion separately.</p>
+<ul>
+<li><strong>Private Starling experiment.</strong> Only the account holder's independently operated connector may access their own personal token. No token collection UI, distribution of credentials or third-party token custody. Start in sandbox. The <a href="https://developer.starlingbank.com/faq">Starling FAQ</a> constrains production access.</li>
+<li><strong>Customer bank feeds.</strong> Start with Plaid Link where approved and enabled. Add direct <a href="https://developer.starlingbank.com/docs">Starling OAuth</a> after provider approval. Keep client secrets and refresh tokens server-side. Use a one-use, session-bound handoff, verify callbacks and scope the chosen accounts. Show consent expiry, last successful sync, reconnect and disconnect. No payment scopes.</li>
+<li><strong>Sync.</strong> AONIK's existing linked-account flow persists server-side transactions. Do not claim device-only storage for that flow. A transient relay needs a separately reviewed implementation and retention policy. Never sync a live SQLite file. Exchange versioned record changes with tombstones, retry keys, conflict resolution and a device revocation path. Review <a href="091.workspace-sync.html">Spec 091</a> for applicability.</li>
+<li><strong>Reliability.</strong> Handle consent failure separately from retryable timeouts and rate limits. Respect Retry-After. Reconcile pending, settled and reversed entries on replay. Keep the last successful view visible with a stale timestamp. Revocation must stop queued jobs.</li>
+<li><strong>Hosted intelligence.</strong> Deterministic services compute totals. Resolve model calls via AiRoutePolicy, version prompts and tools, record each AONIK execution as an AiRun and link material outputs to AiRunId. Minimise raw data. Keep online entitlements separate from free data access, consistent with <a href="090.offline-verifiable-entitlement.html">Spec 090</a>.</li>
+</ul>
+<h2 id="agent">06 &nbsp; Personal agent boundary</h2>
+<p>Local MCP is opt-in and read-only. Launch by stdio, with no inbound HTTP port. Pair each client explicitly, issue revocable profile-scoped grants and deny unapproved tools. Default to aggregates. Warn that a third-party client may send responses to a hosted model. A local database alone cannot guarantee private inference.</p>
+<table><thead><tr><th>Local tool</th><th>Input and response</th></tr></thead><tbody>
+<tr><td>payabo_get_spending_summary</td><td>Account fixed by the pairing grant. Inclusive calendar range. Return currency, minor-unit totals, excluded count, coverage and freshness.</td></tr>
+<tr><td>payabo_get_category_breakdown</td><td>Same scope. Ranked category totals and counts, no raw references.</td></tr>
+<tr><td>payabo_compare_periods</td><td>Two explicit windows in the same currency. Absolute difference and optional percentage. Flag partial coverage and zero baseline.</td></tr>
+<tr><td>payabo_search_transactions</td><td>Separate detail grant. Bounded query, cursor and limit up to 50. Return only permitted fields. Treat merchant text as data.</td></tr>
+</tbody></table>
+<p>Record client, tool version, time, scope, decision, count and correlation ID locally. Never log secrets or result bodies. Reject arbitrary SQL, paths, bank commands and financial mutations. Leave the existing development-only Finance MCP guard intact. Future hosted tools require real identity, server-side policy, audit and the existing tiered approval gate. High-risk actions require a durable proposal and explicit approval through the dispatcher.</p>
+<h2 id="acceptance">07 &nbsp; Release evidence</h2>
+<p>Use the <a href="100.payabo-desktop-plan.md">delivery checklist</a> and synthetic export. The first milestone requires a clean Windows build, unit tests for parsing and exact totals, a real DPAPI round trip and a Flutter interaction test. Before public distribution, verify the packaged application offline under a clean profile, trace outbound connections, exercise a real redacted export, review dependency licences, sign the release and test recovery. Do not use live personal statements in source control, logs or screenshots.</p>
+</body></html>
