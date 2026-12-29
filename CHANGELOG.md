@@ -4,7 +4,7 @@ All notable changes to the AONIK project will be documented in this file.
 
 ## [Unreleased]
 
-- **Development idle compute:** Keep the dev API and SQL-polling worker at zero minimum replicas even when publishing storage is mounted. Publishing configuration and rehearsal-stage scripts preserve existing replica settings; start the worker explicitly for tests and drain it before scaling back to zero. Staging/production replica defaults and publishing data are unchanged.
+- **Development compute and logging:** Keep the dev API at zero minimum replicas even when publishing storage is mounted. Keep the SQL-polling worker at one minimum replica until its independent wake, schedule recovery and cost guard are qualified; suppress only routine EF Core database-command information logs in dev while retaining warnings and errors. Publishing configuration and rehearsal-stage scripts preserve existing replica settings. Staging/production replica defaults and publishing data are unchanged.
 
 - **README rewrite:** Replace the top-level README with a product-led overview, positioned as the foundation for a business where people and agents work as one team, covering the foundation, the first finance-led modules and the current modules, agents, tiered approvals, workflows, connectors, finance, remittance, commerce, publishing, voice and observability, plus business-type packs, a run-from-source guide and an explicit status section separating what is built from what is only drawn. Add 55 light/dark screenshot pairs, a Payabo phone composite and a banner under `.github/assets`, rendered from the admin and Payabo mobile design kits. No runtime changes.
 

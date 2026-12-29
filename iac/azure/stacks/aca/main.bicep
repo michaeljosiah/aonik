@@ -215,7 +215,11 @@ var apiAdditionalEnvVars = [for setting in filter(items(mergedApiAppSettings), i
   name: setting.key
   value: string(setting.value)
 }]
-var workerAdditionalEnvVars = [for setting in filter(items(union(workerAppSettings, publishingAppSettings)), item => !contains(localScannerSettings, toUpper(item.key))): {
+// Suppress only routine EF Core SQL command information in dev; warnings and errors remain visible.
+var devWorkerLoggingDefaults = environmentName == 'dev' ? {
+  'Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command': 'Warning'
+} : {}
+var workerAdditionalEnvVars = [for setting in filter(items(union(devWorkerLoggingDefaults, workerAppSettings, publishingAppSettings)), item => !contains(localScannerSettings, toUpper(item.key))): {
   name: setting.key
   value: string(setting.value)
 }]
@@ -711,8 +715,8 @@ resource workerApp 'Microsoft.App/containerApps@2024-03-01' = {
         }
       ], clamAvSidecar)
       scale: {
-        // The SQL outbox has no wake trigger. Start the dev worker explicitly for a test, then drain and scale it to zero.
-        minReplicas: environmentName == 'prod' ? 2 : environmentName == 'dev' ? 0 : 1
+        // Keep the worker warm until an independent wake, scheduler and cost guard are qualified.
+        minReplicas: environmentName == 'prod' ? 2 : 1
         maxReplicas: environmentName == 'prod' ? 5 : 2
       }
       volumes: publishingVolumes
