@@ -19,6 +19,7 @@ using Aonik.Worker.Jobs;
 using Quartz;
 
 var builder = Host.CreateApplicationBuilder(args);
+var execution = WorkerExecutionSettings.Read(builder.Configuration, builder.Environment);
 
 // Add Aspire service defaults (telemetry, health checks, service discovery)
 builder.AddServiceDefaults();
@@ -32,7 +33,9 @@ builder.Services.AddFinanceModule(builder.Configuration);
 builder.Services.AddGroupsModule(builder.Configuration);
 builder.Services.AddWorkspacesModule(builder.Configuration);
 builder.Services.AddPublishingModule(builder.Configuration);
-builder.Services.AddHostedService<PublicationUploadMaintenanceService>();
+builder.Services.AddSingleton<PublicationUploadMaintenanceRunner>();
+if (execution.Mode == WorkerExecutionMode.Continuous)
+    builder.Services.AddHostedService<PublicationUploadMaintenanceService>();
 builder.Services.AddPersonalFinanceModule(builder.Configuration);
 builder.Services.AddAiModule(builder.Configuration);
 builder.Services.AddAgentsModule(builder.Configuration);
@@ -43,7 +46,10 @@ builder.Services.AddSubscriptionsModule(builder.Configuration);
 
 // Drain the transactional outbox here only — a single drainer in the Worker host
 // avoids double-dispatch. Event types live in SharedKernel and are auto-discovered.
-builder.Services.AddOutboxProcessing(builder.Configuration);
+if (execution.Mode == WorkerExecutionMode.Continuous)
+    builder.Services.AddOutboxProcessing(builder.Configuration);
+else
+    builder.Services.AddOutboxProcessor(builder.Configuration);
 
 // Register RAG context provider adapters and RagContextProvider
 // This is deferred until after Infrastructure is registered to avoid circular dependencies
@@ -64,6 +70,17 @@ builder.Services.AddScoped<Aonik.Agents.Framework.RagContextProvider>();
 // Bind scheduled job options
 builder.Services.Configure<ScheduledJobOptions>(
     builder.Configuration.GetSection("Quartz:ScheduledJobs"));
+
+if (execution.Mode != WorkerExecutionMode.Continuous)
+{
+    builder.Services.AddSingleton(execution);
+    builder.Services.AddSingleton<FiniteWorkerExitStatus>();
+    builder.Services.AddHostedService<FiniteWorkerHostedService>();
+    var finiteHost = builder.Build();
+    var exit = finiteHost.Services.GetRequiredService<FiniteWorkerExitStatus>();
+    await finiteHost.RunAsync();
+    return exit.ExitCode;
+}
 
 // Read Quartz persistence options
 var quartzPersistenceEnabled = builder.Configuration.GetValue<bool>("Quartz:Persistence:Enabled");
@@ -161,7 +178,8 @@ builder.Services.AddQuartzHostedService(options =>
 });
 
 var host = builder.Build();
-host.Run();
+await host.RunAsync();
+return 0;
 
 // Adapter implementations for converting Infrastructure VectorStore interfaces to Agents Framework interfaces
 namespace Aonik.Worker
