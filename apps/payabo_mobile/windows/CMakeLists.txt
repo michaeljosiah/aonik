@@ -4,7 +4,7 @@ project(payabo_mobile LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "payabo_mobile")
+set(BINARY_NAME "Payabo")
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
@@ -49,13 +49,23 @@ endfunction()
 set(FLUTTER_MANAGED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/flutter")
 add_subdirectory(${FLUTTER_MANAGED_DIR})
 
+# The local desktop entry point uses only Dart/FFI plugins. Keep mobile
+# services (including Firebase) out of its Windows binary and build.
+get_directory_property(payabo_env DIRECTORY flutter DEFINITION FLUTTER_TOOL_ENVIRONMENT)
+list(FILTER payabo_env INCLUDE REGEX "^FLUTTER_TARGET=.*main_desktop[.]dart$")
+if(payabo_env)
+  set(PAYABO_LOCAL ON)
+endif()
+
 # Application build; see runner/CMakeLists.txt.
 add_subdirectory("runner")
 
 
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
-include(flutter/generated_plugins.cmake)
+if(NOT PAYABO_LOCAL)
+  include(flutter/generated_plugins.cmake)
+endif()
 
 
 # === Installation ===

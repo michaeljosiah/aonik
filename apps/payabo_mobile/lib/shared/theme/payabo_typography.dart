@@ -7,11 +7,14 @@ import 'payabo_colors.dart';
 ///
 /// The default [textColor] is [PayaboColors.ink] (light theme). Pass
 /// the dark-theme text primary when building the dark text theme.
-TextTheme buildPayaboTextTheme(TextTheme base, {Color? textColor}) {
+TextTheme buildPayaboTextTheme(TextTheme base,
+    {Color? textColor, bool offline = false}) {
   final Color primary = textColor ?? PayaboColors.ink;
   final Color muted = textColor?.withValues(alpha: 0.55) ?? PayaboColors.muted;
 
-  final textTheme = GoogleFonts.openSansTextTheme(base);
+  final textTheme = offline
+      ? base.apply(fontFamily: 'PayaboOpenSans')
+      : GoogleFonts.openSansTextTheme(base);
 
   return textTheme.copyWith(
     // Hero / headline numbers (e.g. balance totals)

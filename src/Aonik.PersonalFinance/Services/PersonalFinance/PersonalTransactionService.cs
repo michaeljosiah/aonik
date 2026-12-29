@@ -135,6 +135,7 @@ internal sealed class PersonalTransactionService : IPersonalTransactionService
 
         var transactions = await query
             .OrderByDescending(transaction => transaction.OccurredAt)
+            .ThenBy(transaction => transaction.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);

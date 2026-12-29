@@ -1,5 +1,60 @@
 # Changelog
 
+## Payabo Desktop · M5.12–M5.16 (2026-12-28)
+
+- Added per-client direct category edits with atomic permission checks, an audit entry and latest-batch undo. Proposals retain the existing approval process.
+- Added a 90-day category accuracy view, optional three-month evidence threshold and grouped review suggestions.
+- Added local follow-up questions with transaction drilldown and investment and pension scenarios based on dated valuations.
+- Workspace format 11 preserves prediction evidence and the stronger learning preference. Update the Windows app, agent and private helpers together.
+
+
+## Payabo Desktop · Automatic mobile splits (2026-12-24)
+
+- Added account-specific monthly mobile rules for new settled imports, including Starling Bills Space. Principal is capped by the remaining estimate and each split stays editable.
+- Added rule management, scoped MCP proposals and a single combined review for a pending payment batch and its associated mobile rule. Workspace version 9 protects these settings from older writers.
+
+## Payabo Desktop · Split payments (2026-12-24)
+
+- Added editable, reversible expense lines and optional loan principal on a single settled cash debit. A mobile bill preset separates airtime, extras, calls and roaming.
+- Updated budgets, insights, merchant profiles, forecasts and category search. Agents can propose itemised repayments for one reviewed batch.
+- The first saved split uses workspace version 8. Update the desktop app, MCP server and private sync helpers together.
+
+## Payabo Desktop · M5.11 financial insights (2026-12-24)
+
+- Added a separate, revocable permission for insight summaries across an explicit account set and a monthly report projection with linked draft review. Existing transaction and editing grants remain unchanged.
+
+- Added protected local calculations, evidence, financial health, monthly print preview, report history, commentary review and settings.
+- Added four opt-in MCP tools for sharing selected findings and submitting cited drafts. Existing grants remain unchanged.
+- Added automatic refresh after local updates and Starling sync, plus portable recovery of history and kept commentary.
+
+## Payabo Desktop · Starling Spaces and tax liabilities (2026-12-24)
+
+- Added optional daily Space balances with reconciliation, history, separate sharing and allocation across two savings goals. Space balances stay out of everyday cash forecasts.
+- Added tax liabilities with dated observations and compatible storage for existing borrowing profiles.
+
+## Payabo Desktop · Monzo balances and account sharing (2026-12-24)
+
+- Monzo Direct records the main available GBP balance excluding Pots. Linked accounts support a balance-only refresh without changing transaction history.
+- Added explicit sharing of property and statement accounts with an existing local agent pairing, preserving existing permissions.
+
+## Payabo Desktop · Accounts and liabilities (2026-12-24)
+
+- Added M5.10 account types, personal ownership, dated valuations, mortgages, loan terms, card limits, receivables and secured property equity.
+- Added reconciled card CSV imports, reviewable bank payment links, interest and fee splits, monthly debt scenarios and scheduled cash commitments.
+- Added twelve-month net worth history and seven permissioned local MCP tools, including single-decision repayment batches. Account profiles use workspace v7. Update desktop, agent and owner helpers together.
+
+## Payabo Desktop · Local statement imports (2026-12-24)
+
+- Fixed Barclays transaction tables that continue after a page footer and retained PayPal merchant names on a second line.
+- Added UK Barclays monthly PDF reconciliation against statement totals and adjacent balances. Imports support earlier months, warn about gaps and exclude upcoming charge notices.
+- Added automatic Barclays and Starling CSV recognition, manual GBP column mapping and a local PDF reader for transaction tables.
+- Added a transaction preview, masked Barclays account matching and duplicate review before saving, without expanding existing agent permissions.
+
+## Payabo Desktop · Starling Bills Space (2026-12-24)
+
+- Added reviewed imports and daily tracking of outgoing Bills Space payments with independent sync progress, status changes, deduplication and internal transfer filtering.
+- Added reference-specific direct debit tracking, Bills Space provenance in transaction reports and separate freshness in MCP account coverage.
+
 All notable changes to the AONIK project will be documented in this file.
 
 ## [Unreleased]
@@ -117,6 +172,16 @@ All notable changes to the AONIK project will be documented in this file.
 - **Optional workspace setup (#403):** Keep “Skip for now” in the current browser session instead of reloading into the same unfinished wizard. Skipping retains saved progress and does not mark company setup complete.
 
 ### Added
+
+- Payabo Desktop M5.9.3 adds combined beneficiary statements across banks, account-scoped category links, one reconciled reserve and optional per-pairing confirmation of local proposals in a trusted MCP chat client.
+- Payabo Desktop M5.9.2 adds [private Monzo imports](apps/payabo_mobile/docs/desktop/monzo-owner.md), explicit account sharing on existing pairings and a read-only MCP tool for comparing possible transfers across two shared accounts.
+- Payabo Desktop M5.9.1 adds a merchant directory, recurring payment evidence, monthly beneficiary reconciliation, the [category catalogue](apps/payabo_mobile/docs/desktop/categories.md), agent budget proposals, a refreshed desktop layout and opt-in daily Starling sync in the private owner package.
+- Payabo Desktop M5.9 adds [contextual category learning and beneficiary tracking](docs/specifications/102.payabo-contextual-categorisation.md), optional reconciled reserves, automatic review notices and six new scoped MCP tools. Approval remains in Payabo.
+- Payabo Desktop M5.8 adds [automatic category and transfer rules](apps/payabo_mobile/docs/desktop/README.md#automatic-categories-and-transfers), a compact rule manager and six optional [MCP categorisation tools](apps/payabo_mobile/docs/desktop/agent-tools.md). Users can review a mixed batch of transactions and rule edits in one approval. Existing agent permissions stay unchanged until enabled.
+- Payabo Desktop adds [category review](apps/payabo_mobile/docs/desktop/README.md#review-uncategorised-activity) for ambiguous payments, manual entries and repeated amounts, with optional transfer matching, confirmation and undo.
+- [Payabo financial intelligence](docs/specifications/101.payabo-financial-intelligence.md) adds local Starling refresh, balance history, merchant and income analysis, upcoming bills, cash-flow scenarios, net worth and 36 scoped read-only MCP tools. Existing agent grants keep their earlier tool set.
+- [Payabo Desktop preview](apps/payabo_mobile/docs/desktop/README.md) for Windows adds protected multi-account GBP storage, Starling statement reconciliation, manual entries, budgets, forecasts, encrypted backups, a scoped read-only MCP host and optional private Starling and AONIK/Plaid feeds. The local workspace works without signing in.
+- AONIK Personal Finance supports provider discovery and Plaid Hosted Link for desktop. Shared Plaid sync now excludes pending activity, retains the previous cursor on failure and uses stable ordering for transaction pages.
 
 - **Player compatibility rehearsal (#403):** Added repeatable qualification against actual current and historical Player readers, using AONIK-generated synthetic catalogue pins and retained dev HTTPS assets. Evidence distinguishes local format/install checks, live transport and Android device checks from the outstanding publication and physical-device gates.
 

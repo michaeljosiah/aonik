@@ -64,6 +64,7 @@ internal sealed class PlaidAccountLinkProviderGateway : IPersonalAccountLinkProv
 
         var plaidRequest = new PlaidLinkTokenCreateRequest
         {
+            HostedLink = request.HostedLink ? new { } : null,
             ClientId = _options.ClientId.Trim(),
             Secret = _options.Secret.Trim(),
             ClientName = string.IsNullOrWhiteSpace(request.ClientName)
@@ -106,6 +107,7 @@ internal sealed class PlaidAccountLinkProviderGateway : IPersonalAccountLinkProv
             }
 
             plaidRequest.AccessToken = UnprotectAccessToken(request.ExistingSecretReference);
+            plaidRequest.Products = null;
         }
 
         var response = await PostAsync<PlaidLinkTokenCreateRequest, PlaidLinkTokenCreateResponse>(
@@ -113,10 +115,18 @@ internal sealed class PlaidAccountLinkProviderGateway : IPersonalAccountLinkProv
             plaidRequest,
             cancellationToken);
 
+        if (request.HostedLink && (!Uri.TryCreate(response.HostedLinkUrl, UriKind.Absolute, out var url)
+            || url.Scheme != Uri.UriSchemeHttps || !url.IsDefaultPort || url.UserInfo.Length != 0
+            || !url.Host.EndsWith(".plaid.com", StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidOperationException("Plaid did not return a valid Hosted Link URL.");
+        }
+
         return new AccountLinkProviderSessionResult(
-            response.LinkToken,
+            request.HostedLink ? "hosted:" + response.LinkToken : response.LinkToken,
             response.RequestId,
-            response.Expiration);
+            response.Expiration,
+            request.HostedLink ? response.HostedLinkUrl : null);
     }
 
     public async Task<AccountLinkProviderExchangeResult> ExchangeSessionAsync(
@@ -124,14 +134,46 @@ internal sealed class PlaidAccountLinkProviderGateway : IPersonalAccountLinkProv
         CancellationToken cancellationToken = default)
     {
         EnsureConfigured();
-        ValidatePublicTokenFormat(request.TemporaryCode);
+        var publicToken = request.TemporaryCode.Trim();
+        if (request.SessionToken.StartsWith("hosted:", StringComparison.Ordinal))
+        {
+            // A browser cannot provide the public token. Resolve only the
+            // link token stored on the authenticated user's server session.
+            if (publicToken != "hosted-complete")
+            {
+                throw new ArgumentException("Hosted sessions only accept a completion check.");
+            }
+
+            var result = await PostAsync<object, HostedLinkResult>("link/token/get", new
+            {
+                client_id = _options.ClientId.Trim(),
+                secret = _options.Secret.Trim(),
+                link_token = request.SessionToken["hosted:".Length..]
+            }, cancellationToken);
+            var sessions = (result.Sessions ?? []).Where(s =>
+                s.FinishedAt.HasValue && s.Exit == null && s.LegacyExit == null).ToList();
+            var items = sessions.SelectMany(s =>
+                s.Results?.Items ?? (s.Success == null ? [] : new List<HostedItem> { s.Success })).ToList();
+            if (request.Mode == "update" && request.ExistingSecretReference != null &&
+                (items.Count > 0 || sessions.Any(s => s.Events?.Any(e => e.Name == "HANDOFF") == true)))
+            {
+                return await BuildConnectionResultAsync(UnprotectAccessToken(request.ExistingSecretReference),
+                    "UpdateModeComplete", request.ExistingConnectionReference, cancellationToken);
+            }
+            if (items.Count != 1 || string.IsNullOrWhiteSpace(items[0].PublicToken) || request.Mode == "update")
+            {
+                throw new InvalidOperationException("Finish one Plaid connection in the browser before continuing.");
+            }
+            publicToken = items[0].PublicToken;
+        }
+        ValidatePublicTokenFormat(publicToken);
 
         var exchangeResponse = await PostAsync<PlaidItemPublicTokenExchangeRequest, PlaidItemPublicTokenExchangeResponse>(
             "item/public_token/exchange",
             new PlaidItemPublicTokenExchangeRequest(
                 _options.ClientId.Trim(),
                 _options.Secret.Trim(),
-                request.TemporaryCode.Trim()),
+                publicToken),
             cancellationToken);
 
         return await BuildConnectionResultAsync(
@@ -228,14 +270,16 @@ internal sealed class PlaidAccountLinkProviderGateway : IPersonalAccountLinkProv
                         cursor),
                     cancellationToken);
 
-                foreach (var transaction in response.Added)
+                foreach (var transaction in response.Added.Concat(response.Modified))
                 {
-                    transactions[transaction.TransactionId] = MapTransaction(transaction);
-                    removedTransactionReferences.Remove(transaction.TransactionId);
-                }
-
-                foreach (var transaction in response.Modified)
-                {
+                    // PersonalTransaction represents posted activity. Plaid
+                    // supplies the settled transaction in a subsequent delta.
+                    if (transaction.Pending)
+                    {
+                        transactions.Remove(transaction.TransactionId);
+                        removedTransactionReferences.Add(transaction.TransactionId);
+                        continue;
+                    }
                     transactions[transaction.TransactionId] = MapTransaction(transaction);
                     removedTransactionReferences.Remove(transaction.TransactionId);
                 }
@@ -269,7 +313,7 @@ internal sealed class PlaidAccountLinkProviderGateway : IPersonalAccountLinkProv
                 request.ConnectionId);
 
             return new AccountLinkProviderTransactionsSyncResult(
-                cursor,
+                request.Cursor,
                 DateTime.UtcNow,
                 ex.PlaidErrorCode ?? "TransactionsSyncFailed",
                 ex.Message,
@@ -423,19 +467,9 @@ internal sealed class PlaidAccountLinkProviderGateway : IPersonalAccountLinkProv
 
         if (!trimmed.StartsWith("public-", StringComparison.OrdinalIgnoreCase))
         {
-            _logger.LogError(
-                "Received non-Plaid public token format: '{TokenPrefix}...'. " +
-                "The backend is configured with UseRealPlaidApi=true but the client sent a simulated token. " +
-                "Either enable the native Plaid launcher on the mobile client (accountLinkUseNativeLauncher=true) " +
-                "or set Finance:PersonalFinance:Plaid:UseRealPlaidApi=false on the backend to use the simulated gateway.",
-                trimmed.Length > 20 ? trimmed[..20] : trimmed);
-
+            _logger.LogWarning("Unexpected Plaid public token format.");
             throw new InvalidOperationException(
-                $"Invalid public token format. Plaid expects 'public-<environment>-<identifier>' " +
-                $"but received '{(trimmed.Length > 30 ? trimmed[..30] + "..." : trimmed)}'. " +
-                $"This typically means the mobile client is using the simulated launcher while the backend " +
-                $"has UseRealPlaidApi=true. Either enable the native Plaid SDK on the client or disable " +
-                $"real Plaid on the backend.");
+                "Invalid public token format. UseRealPlaidApi is enabled. Restart Plaid Link.");
         }
     }
 
@@ -629,6 +663,9 @@ internal sealed class PlaidAccountLinkProviderGateway : IPersonalAccountLinkProv
 
     private sealed class PlaidLinkTokenCreateRequest
     {
+        [JsonPropertyName("hosted_link")]
+        public object? HostedLink { get; set; }
+
         [JsonPropertyName("client_id")]
         public string ClientId { get; set; } = string.Empty;
 
@@ -642,7 +679,7 @@ internal sealed class PlaidAccountLinkProviderGateway : IPersonalAccountLinkProv
         public string Language { get; set; } = string.Empty;
 
         [JsonPropertyName("products")]
-        public IReadOnlyList<string> Products { get; set; } = [];
+        public IReadOnlyList<string>? Products { get; set; }
 
         [JsonPropertyName("country_codes")]
         public IReadOnlyList<string> CountryCodes { get; set; } = [];
@@ -677,6 +714,9 @@ internal sealed class PlaidAccountLinkProviderGateway : IPersonalAccountLinkProv
 
     private sealed class PlaidLinkTokenCreateResponse
     {
+        [JsonPropertyName("hosted_link_url")]
+        public string? HostedLinkUrl { get; set; }
+
         [JsonPropertyName("link_token")]
         public string LinkToken { get; set; } = string.Empty;
 
@@ -686,6 +726,24 @@ internal sealed class PlaidAccountLinkProviderGateway : IPersonalAccountLinkProv
         [JsonPropertyName("request_id")]
         public string? RequestId { get; set; }
     }
+
+    private sealed record HostedLinkResult(
+        [property: JsonPropertyName("link_sessions")] List<HostedSession>? Sessions);
+
+    private sealed record HostedSession(
+        [property: JsonPropertyName("finished_at")] DateTimeOffset? FinishedAt,
+        [property: JsonPropertyName("exit")] object? Exit,
+        [property: JsonPropertyName("on_exit")] object? LegacyExit,
+        [property: JsonPropertyName("on_success")] HostedItem? Success,
+        [property: JsonPropertyName("events")] List<HostedEvent>? Events,
+        [property: JsonPropertyName("results")] HostedResults? Results);
+
+    private sealed record HostedEvent([property: JsonPropertyName("event_name")] string Name);
+
+    private sealed record HostedResults(
+        [property: JsonPropertyName("item_add_results")] List<HostedItem>? Items);
+
+    private sealed record HostedItem([property: JsonPropertyName("public_token")] string PublicToken);
 
     private sealed record PlaidItemPublicTokenExchangeRequest(
         [property: JsonPropertyName("client_id")] string ClientId,

@@ -1,3 +1,7 @@
+using System.Globalization;
+
+using Microsoft.VisualBasic.FileIO;
+
 using Aonik.PersonalFinance.Contracts.Models;
 using Aonik.PersonalFinance.Entities;
 using Aonik.PersonalFinance.Persistence;
@@ -54,6 +58,47 @@ public class PersonalFinanceInsightsServiceTests
             .Options;
 
         return new PersonalFinanceDbContext(options, new TestTenantProvider(tenantId));
+    }
+
+    [Fact]
+    public async Task GetSpendingSummaryAsync_Should_ReconcileWithPayaboDesktopFixture()
+    {
+        // Arrange
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        using var context = CreateDbContext(tenantId);
+        using var csv = new TextFieldParser(Path.Combine(AppContext.BaseDirectory, "Fixtures", "starling-example.csv"));
+        csv.SetDelimiters(",");
+        csv.ReadFields();
+        while (!csv.EndOfData)
+        {
+            var fields = csv.ReadFields()!;
+            var amount = decimal.Parse(fields[4], CultureInfo.InvariantCulture);
+            context.PersonalTransactions.Add(new PersonalTransaction
+            {
+                TenantId = tenantId,
+                UserId = userId,
+                SourceType = "statement",
+                SourceId = Guid.NewGuid(),
+                Merchant = fields[1],
+                Amount = amount,
+                Currency = "GBP",
+                OccurredAt = DateTime.ParseExact(fields[0], "dd/MM/yyyy", CultureInfo.InvariantCulture),
+                Category = fields[6],
+                TransactionType = fields[3] == "Internal Transfer" ? "Transfer" : amount < 0 ? "Expense" : "Income"
+            });
+        }
+        await context.SaveChangesAsync();
+        var service = new PersonalFinanceInsightsService(context, new TestTenantProvider(tenantId), new TestCurrentUserProvider(userId));
+
+        // Act
+        var total = await service.GetSpendingSummaryAsync(new DateTime(2026, 11, 1), new DateTime(2026, 12, 31));
+        var month = await service.GetSpendingSummaryAsync(new DateTime(2026, 12, 1), new DateTime(2026, 12, 31));
+
+        // Assert
+        total.NetAmount.Should().Be(2570.05m);
+        total.TotalExpense.Should().Be(2229.95m);
+        month.TotalExpense.Should().Be(1171.53m);
     }
 
     [Fact]
