@@ -172,6 +172,8 @@ public static class DependencyInjection
         services.AddHostedService<ProfilePhotoStorageInitializer>();
 
         services.Configure<ClamAvOptions>(configuration.GetSection(ClamAvOptions.SectionName));
+        services.AddHttpClient<Aonik.Scanning.RemoteScanClient>(client => client.Timeout = Timeout.InfiniteTimeSpan)
+            .ConfigurePrimaryHttpMessageHandler(Aonik.Scanning.RemoteScanClient.CreatePrivateHandler);
         services.AddSingleton<ClamAvScanner>();
         services.AddSingleton<Aonik.Platform.Contracts.Services.ContactEnquiries.IContactImageProcessor, ContactImageProcessor>();
         services.AddKeyedScoped<IFileStore>(FileStoreKeys.ContactImages, (sp, _) =>

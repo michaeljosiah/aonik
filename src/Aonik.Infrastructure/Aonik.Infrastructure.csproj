@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Aonik.Application\Aonik.Application.csproj" />
+    <ProjectReference Include="..\Aonik.Scanning\Aonik.Scanning.csproj" />
     <ProjectReference Include="..\Aonik.Platform\Aonik.Platform.csproj" />
     <ProjectReference Include="..\Aonik.Finance\Aonik.Finance.csproj" />
     <!-- Spec 041 / ADR-011: AonikDbContext owns the Order DbSets + applies the Order EF

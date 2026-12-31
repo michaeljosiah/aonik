@@ -25,6 +25,17 @@ public static class OutboxServiceCollectionExtensions
         IConfiguration configuration,
         params Assembly[] eventAssemblies)
     {
+        services.AddOutboxProcessor(configuration, eventAssemblies);
+        services.AddHostedService<OutboxBackgroundService>();
+        return services;
+    }
+
+    /// <summary>Register the same lease-safe processor without starting its infinite polling loop.</summary>
+    public static IServiceCollection AddOutboxProcessor(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        params Assembly[] eventAssemblies)
+    {
         services.Configure<OutboxOptions>(configuration.GetSection(OutboxOptions.SectionName));
         services.AddOptions<OutboxOptions>().Configure<IOptions<PublishingOptions>>((outbox, publishing) =>
         {
@@ -39,7 +50,6 @@ public static class OutboxServiceCollectionExtensions
 
         services.AddScoped<IIntegrationEventDispatcher, IntegrationEventDispatcher>();
         services.AddSingleton<OutboxProcessor>();
-        services.AddHostedService<OutboxBackgroundService>();
 
         return services;
     }
